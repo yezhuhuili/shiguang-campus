@@ -1,0 +1,43 @@
+name: Deploy campus frontend
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: ${{ vars.VITE_API_BASE_URL != '' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Install pnpm
+        run: npm install -g pnpm@11.25.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: node tests/api.mjs --worker-only
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Build Vue frontend
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          PAGES_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          [[ "$VITE_API_BASE_URL" == https://* ]] || { echo "Set the HTTPS API URL"; exit 1; }
+          VITE_BASE_PATH="${PAGES_PATH%/}/" pnpm run build:pages
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v4

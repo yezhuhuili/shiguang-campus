@@ -1,0 +1,10 @@
+import { readFile, writeFile, mkdir, cp } from 'node:fs/promises'
+const html = await readFile('site-html/index.html', 'utf8')
+if (html.includes('src="/assets/') || html.includes('href="/assets/')) throw Error('有资源尚未内联')
+const worker = await readFile('worker/index.js','utf8')
+await mkdir('dist/server', {recursive:true})
+await mkdir('dist/.openai', {recursive:true})
+await cp('.openai/hosting.json', 'dist/.openai/hosting.json')
+await cp('drizzle', 'dist/.openai/drizzle',{recursive:true})
+await writeFile('dist/server/index.js', 'const PAGE = '+JSON.stringify(html)+';\n'+worker)
+console.log('Worker built with embedded Vue app')
